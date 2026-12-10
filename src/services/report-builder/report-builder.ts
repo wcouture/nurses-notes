@@ -4,7 +4,7 @@ import { ReportExportQuestion, Report, CompletedReport, SectionType } from '../.
 
 @Service()
 export class ReportBuilder {
-    private readonly DAYS_OF_WEEK = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+    private readonly DAYS_OF_WEEK = [ "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday" ];
 
     // Builds export report for the given report, entries, and user information
     // Returns the final HTML content as a string
@@ -147,7 +147,7 @@ export class ReportBuilder {
         }
         const date = new Date(parts[0], parts[1] - 1, parts[2]);
 
-        const dayOfWeek = this.DAYS_OF_WEEK[date.getDay() - 1];
+        const dayOfWeek = this.DAYS_OF_WEEK[date.getDay()];
         const month = date.getMonth() + 1;
         const day = date.getDate();
         const year = date.getFullYear();
