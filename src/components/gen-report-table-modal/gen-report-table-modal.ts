@@ -112,42 +112,47 @@ export class GenReportTableModal {
 
   async generatePDF(formEvent: FormDataEvent) {
     this.exportStep.set(ExportStep.GeneratingPDF);
-    const formData = new FormData(formEvent.target as HTMLFormElement);
-    const fields = formData.entries();
-    const report = this.report()!;
+    try {
+      const formData = new FormData(formEvent.target as HTMLFormElement);
+      const fields = formData.entries();
+      const report = this.report()!;
 
-    for (const q of report.export_questions) {
-      const value = formData.get(q.id.toString()) ?? null;
-      if (value !== null) {
-        q.value = value.toString();
+      for (const q of report.export_questions) {
+        const value = formData.get(q.id.toString()) ?? null;
+        if (value !== null) {
+          q.value = value.toString();
+        }
       }
+
+      if (this.selectedEntryIds.length === 0) {
+        console.log('No entries selected for PDF generation.');
+        this.exportStep.set(ExportStep.SelectEntries);
+        return;
+      }
+
+      const user = await this.patientService.getUser();
+      const patient = await this.patientService.getPatient(this.patientId()!)
+      const selectedCompletedReports = this.completedReports()!.filter(cr => this.selectedEntryIds.includes(cr.id));
+      for (const completedReport of selectedCompletedReports) {
+        completedReport.entries = await this.reportService.getReportEntries(completedReport.id) ?? [];
+      }
+    
+      const finalHtmlContent = await this.reportBuilder.buildReport(report, selectedCompletedReports, user!, patient!);
+      const pdfBuffer = await this.reportBuilder.generatePDF(finalHtmlContent);
+      const buffer = new Int8Array(pdfBuffer);
+      const blob = new Blob([buffer], { type: 'application/pdf' });
+
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = `${this.report()!.title}.pdf`;
+      link.click();
+      URL.revokeObjectURL(link.href);
+
+      this.exportStep.set(ExportStep.ExportQuestions);
+      this.onCloseModal.emit();
+    } catch (error) {
+      console.error('Error generating PDF:', error);
+      this.exportStep.set(ExportStep.ExportQuestions);
     }
-
-    if (this.selectedEntryIds.length === 0) {
-      console.log('No entries selected for PDF generation.');
-      this.exportStep.set(ExportStep.SelectEntries);
-      return;
-    }
-
-    const user = await this.patientService.getUser();
-    const patient = await this.patientService.getPatient(this.patientId()!)
-    const selectedCompletedReports = this.completedReports()!.filter(cr => this.selectedEntryIds.includes(cr.id));
-    for (const completedReport of selectedCompletedReports) {
-      completedReport.entries = await this.reportService.getReportEntries(completedReport.id) ?? [];
-    }
-  
-    const finalHtmlContent = await this.reportBuilder.buildReport(report, selectedCompletedReports, user!, patient!);
-    const pdfBuffer = await this.reportBuilder.generatePDF(finalHtmlContent);
-    const buffer = new Int8Array(pdfBuffer);
-    const blob = new Blob([buffer], { type: 'application/pdf' });
-
-    const link = document.createElement('a');
-    link.href = URL.createObjectURL(blob);
-    link.download = `${this.report()!.title}.pdf`;
-    link.click();
-    URL.revokeObjectURL(link.href);
-
-    this.exportStep.set(ExportStep.ExportQuestions);
-    this.onCloseModal.emit();
   }
 }
